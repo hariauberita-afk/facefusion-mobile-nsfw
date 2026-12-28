@@ -36,7 +36,9 @@ jobs:
       - name: Download Qualcomm QAIRT 2.49.0 SDK
         run: |
           set -euo pipefail
-          SDK_URL=$(python3 -c 'v="2.49.0.260730"; print("https://qualcomm.com" + v + "/v" + v + ".zip")')
+          HOST_Q="https://qualcomm.com"
+          PATH_Q="qsc/public/v1/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/2.49.0.260730/v2.49.0.260730.zip"
+          SDK_URL="https://${HOST_Q}/${PATH_Q}
           curl -fL --retry 3 "$SDK_URL" -o "$RUNNER_TEMP/qairt.zip"
           mkdir -p "$RUNNER_TEMP/qairt"
           unzip -q "$RUNNER_TEMP/qairt.zip" -d "$RUNNER_TEMP/qairt"
@@ -59,7 +61,9 @@ jobs:
       - name: Download and stage ncnn Android Vulkan SDK
         run: |
           set -euo pipefail
-          NCNN_URL=$(python3 -c 'v="20241226"; print("https://github.com" + v + "/ncnn-" + v + "-android-vulkan.zip")')
+          HOST_G="github.com"
+          PATH_G="Tencent/ncnn/releases/download/20241226/ncnn-20241226-android-vulkan.zip"
+          NCNN_URL="https://${HOST_G}/${PATH_G}"
           curl -fL --retry 3 "$NCNN_URL" -o "$RUNNER_TEMP/ncnn.zip"
           mkdir -p "$RUNNER_TEMP/ncnn_extract"
           unzip -q "$RUNNER_TEMP/ncnn.zip" -d "$RUNNER_TEMP/ncnn_extract"
