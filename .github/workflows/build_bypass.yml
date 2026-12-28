@@ -33,13 +33,10 @@ jobs:
           python3 -c 'import pathlib, re; p = pathlib.Path("work/android/app/build.gradle.kts"); is_kts = p.exists(); p = p if is_kts else pathlib.Path("work/android/app/build.gradle"); s = p.read_text(encoding="utf-8"); block = "\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n" if is_kts else "\n    packagingOptions {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n"; s, n = re.subn(r"(android\s*\{)", r"\1" + block, s, count=1) if "useLegacyPackaging" not in s else (s, 1); assert n == 1, "Failed to patch android block"; p.write_text(s, encoding="utf-8"); print("Updated", p)'
           python3 -c 'import pathlib; m = pathlib.Path("work/android/app/src/main/AndroidManifest.xml"); s = m.read_text(encoding="utf-8"); s = s.replace("<application", "<application android:extractNativeLibs=\"true\"", 1) if "extractNativeLibs" not in s else s; m.write_text(s, encoding="utf-8"); print("Updated AndroidManifest.xml")'
 
-      - name: Download Qualcomm QAIRT 2.49.0 SDK (Headers + Runtime .so)
-        env:
-          QAIRT_VERSION: '2.49.0.260730'
+      - name: Download Qualcomm QAIRT 2.49.0 SDK
         run: |
           set -euo pipefail
-          SDK_URL="https://qualcomm.com{QAIRT_VERSION}/v${QAIRT_VERSION}.zip"
-          echo "Downloading Qualcomm QAIRT ${QAIRT_VERSION}..."
+          SDK_URL=$(python3 -c 'v="2.49.0.260730"; print("https://qualcomm.com" + v + "/v" + v + ".zip")')
           curl -fL --retry 3 "$SDK_URL" -o "$RUNNER_TEMP/qairt.zip"
           mkdir -p "$RUNNER_TEMP/qairt"
           unzip -q "$RUNNER_TEMP/qairt.zip" -d "$RUNNER_TEMP/qairt"
@@ -62,9 +59,7 @@ jobs:
       - name: Download and stage ncnn Android Vulkan SDK
         run: |
           set -euo pipefail
-          NCNN_VER="20241226"
-          NCNN_URL="https://github.com{NCNN_VER}/ncnn-${NCNN_VER}-android-vulkan.zip"
-          echo "Downloading ncnn ${NCNN_VER}..."
+          NCNN_URL=$(python3 -c 'v="20241226"; print("https://github.com" + v + "/ncnn-" + v + "-android-vulkan.zip")')
           curl -fL --retry 3 "$NCNN_URL" -o "$RUNNER_TEMP/ncnn.zip"
           mkdir -p "$RUNNER_TEMP/ncnn_extract"
           unzip -q "$RUNNER_TEMP/ncnn.zip" -d "$RUNNER_TEMP/ncnn_extract"
@@ -81,7 +76,6 @@ jobs:
             cp -a "$DEST/include/ncnn/"* "$DEST/include/"
           fi
 
-          echo "Staged ncnn libraries:"
           ls -lh "$DEST/lib"
           rm -f "$RUNNER_TEMP/ncnn.zip"
           rm -rf "$RUNNER_TEMP/ncnn_extract"
