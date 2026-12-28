@@ -1,4 +1,4 @@
-name: Build FaceFusion Mobile APK (Bypass + QAIRT 2.49)
+name: Build FaceFusion Mobile APK (Bypass + QAIRT 2.49 + ncnn)
 
 on:
   workflow_dispatch:
@@ -38,7 +38,7 @@ jobs:
           QAIRT_VERSION: '2.49.0.260730'
         run: |
           set -euo pipefail
-          SDK_URL="https://apigwx-aws.qualcomm.com/qsc/public/v1/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/${QAIRT_VERSION}/v${QAIRT_VERSION}.zip"
+          SDK_URL="https://qualcomm.com{QAIRT_VERSION}/v${QAIRT_VERSION}.zip"
           echo "Downloading Qualcomm QAIRT ${QAIRT_VERSION}..."
           curl -fL --retry 3 "$SDK_URL" -o "$RUNNER_TEMP/qairt.zip"
           mkdir -p "$RUNNER_TEMP/qairt"
@@ -52,25 +52,45 @@ jobs:
           JNI_DEST="work/android/app/src/main/jniLibs/arm64-v8a"
           mkdir -p "$INC_DEST" "$JNI_DEST"
 
-          # 1. QNN C++ headers
           cp -a "$SDK_ROOT/include/QNN" "$INC_DEST/"
-
-          # 2. Android ARM64 QNN runtime libraries
           cp -f "$SDK_ROOT"/lib/aarch64-android/libQnn*.so "$JNI_DEST/"
-
-          # 3. Hexagon DSP skeleton libraries (v68-v81)
           find "$SDK_ROOT/lib" -type f -name 'libQnnHtpV*Skel.so' -exec cp -f {} "$JNI_DEST/" \;
-
-          echo "Packaged QNN libraries:"
-          ls -lh "$JNI_DEST"
 
           rm -f "$RUNNER_TEMP/qairt.zip"
           rm -rf "$RUNNER_TEMP/qairt"
+
+      - name: Download and stage ncnn Android Vulkan SDK
+        run: |
+          set -euo pipefail
+          NCNN_VER="20241226"
+          NCNN_URL="https://github.com{NCNN_VER}/ncnn-${NCNN_VER}-android-vulkan.zip"
+          echo "Downloading ncnn ${NCNN_VER}..."
+          curl -fL --retry 3 "$NCNN_URL" -o "$RUNNER_TEMP/ncnn.zip"
+          mkdir -p "$RUNNER_TEMP/ncnn_extract"
+          unzip -q "$RUNNER_TEMP/ncnn.zip" -d "$RUNNER_TEMP/ncnn_extract"
+
+          ARM64_DIR=$(find "$RUNNER_TEMP/ncnn_extract" -type d -name "arm64-v8a" -print -quit)
+          test -n "$ARM64_DIR"
+
+          DEST="work/android/ncnn"
+          mkdir -p "$DEST/lib" "$DEST/include"
+
+          cp -f "$ARM64_DIR"/lib/*.a "$DEST/lib/"
+          cp -a "$ARM64_DIR"/include/* "$DEST/include/"
+          if [ -d "$DEST/include/ncnn" ]; then
+            cp -a "$DEST/include/ncnn/"* "$DEST/include/"
+          fi
+
+          echo "Staged ncnn libraries:"
+          ls -lh "$DEST/lib"
+          rm -f "$RUNNER_TEMP/ncnn.zip"
+          rm -rf "$RUNNER_TEMP/ncnn_extract"
 
       - name: Verify Android project & packaging
         run: |
           test -f work/android/gradlew
           test -f work/android/app/src/main/cpp/include/QNN/QnnBackend.h
+          test -f work/android/ncnn/lib/libncnn.a
           test -f work/android/app/src/main/jniLibs/arm64-v8a/libQnnHtp.so
           test -f work/android/app/src/main/jniLibs/arm64-v8a/libQnnHtpV73Skel.so
           grep -q "const val ENABLED = false" work/android/app/src/main/java/com/facefusion/mobile/ContentGate.kt
@@ -90,4 +110,3 @@ jobs:
           path: work/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
-          
